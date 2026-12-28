@@ -98,3 +98,29 @@ describe("site service read paths", () => {
     }
   });
 });
+
+test("groups imported numeric strings with typed records and returns JSON numbers", () => {
+  const imported = {
+    ...site, _id: "01", designated: "1984",
+    location: { town: "Saint John", latitude: "45.2740722", longitude: "-66.0631750" }
+  };
+  const typed = {
+    ...site, _id: "02", designated: 1984,
+    location: { town: "Saint John", latitude: 45.2740722, longitude: -66.063175 }
+  };
+  expect(list([typed, imported])).toEqual([{ ...typed, _id: "01" }]);
+});
+
+test("keeps missing numeric fields absent and blank or null numbers distinct from zero", () => {
+  const input = [
+    { _id: "1", siteName: "A", location: { town: "Harbour" } },
+    { _id: "2", siteName: "A", designated: "", location: { latitude: null, longitude: "" } },
+    { _id: "3", siteName: "A", designated: null, location: { latitude: "", longitude: null } },
+    { _id: "4", siteName: "A", designated: 0, location: { latitude: "0", longitude: 0 } }
+  ];
+  expect(list(input)).toEqual([
+    { ...input[0], dates: [] },
+    { _id: "2", siteName: "A", dates: [], designated: null, location: { latitude: null, longitude: null } },
+    { _id: "4", siteName: "A", dates: [], designated: 0, location: { latitude: 0, longitude: 0 } }
+  ]);
+});

@@ -1,9 +1,28 @@
+// Mongoose casts on normal reads but not in aggregation. Preserve the public
+// numeric types for imported string values, including blank and missing fields.
+function numberField(path) {
+  return {
+    $cond: [
+      { $eq: [{ $type: path }, "missing"] },
+      "$$REMOVE",
+      {
+        $convert: {
+          input: { $cond: [{ $eq: [path, ""] }, null, path] },
+          to: "double",
+          onError: null,
+          onNull: null
+        }
+      }
+    ]
+  };
+}
+
 // Build the public shape explicitly. Grouping on stored documents would
 // include IDs, import metadata and the original order of nested object keys.
 const publicSite = {
   siteName: "$siteName",
   description: "$description",
-  designated: "$designated",
+  designated: numberField("$designated"),
   image: "$image",
   dates: {
     $map: {
@@ -15,8 +34,8 @@ const publicSite = {
   location: {
     $cond: ["$location", {
       town: "$location.town",
-      latitude: "$location.latitude",
-      longitude: "$location.longitude"
+      latitude: numberField("$location.latitude"),
+      longitude: numberField("$location.longitude")
     }, "$$REMOVE"]
   },
   provinceOrTerritory: {
