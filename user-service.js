@@ -1,24 +1,14 @@
-const mongoose = require("mongoose");
+const { connectDatabase } = require("./database");
 const bcrypt = require("bcryptjs");
 const userSchema = require("./modules/userSchema");
 const { AuthenticationError, ConflictError, NotFoundError } = require("./errors");
 
 let User;
-let connectionPromise;
 
 async function connect() {
   if (User) return;
-  if (!connectionPromise) {
-    connectionPromise = mongoose.createConnection(process.env.MONGO_URL).asPromise()
-      .then((db) => {
-        User = db.model("users", userSchema);
-      })
-      .catch((error) => {
-        connectionPromise = undefined;
-        throw error;
-      });
-  }
-  await connectionPromise;
+  const db = await connectDatabase();
+  User ??= db.model("users", userSchema);
 }
 
 async function registerUser(userData) {

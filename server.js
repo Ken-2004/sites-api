@@ -1,4 +1,4 @@
-require("dotenv").config();
+require("dotenv").config({ quiet: true });
 
 const { createApp } = require("./app");
 const { validateEnvironment } = require("./config");
@@ -15,10 +15,9 @@ try {
 }
 
 const app = createApp(config);
-const servicesReady = Promise.all([dataService.initialize(), userService.connect()]);
 
 if (!process.env.VERCEL) {
-  servicesReady
+  Promise.all([dataService.initialize(), userService.connect()])
     .then(() => {
       app.listen(config.port, () => {
         console.log(`Server listening on port ${config.port}`);
@@ -28,10 +27,6 @@ if (!process.env.VERCEL) {
       console.error("Unable to initialize application services");
       process.exitCode = 1;
     });
-} else {
-  servicesReady.catch(() => {
-    console.error("Unable to initialize application services");
-  });
 }
 
 module.exports = app;

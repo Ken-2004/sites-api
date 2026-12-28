@@ -159,6 +159,7 @@ function createApp({ jwtSecret, corsOrigin = "*" }) {
       return res.status(400).json(errorBody("Malformed JSON request"));
     }
     const status = Number.isInteger(error.status) ? error.status : 500;
+    if (status === 503) return res.status(503).json(errorBody("Service temporarily unavailable"));
     const message = status >= 500 ? "An unexpected error occurred" : error.message;
     return res.status(status).json(errorBody(message));
   });

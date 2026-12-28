@@ -60,18 +60,20 @@ server.js             Environment validation, service startup, HTTP listener
              +--> modules/userSchema.js
     |
     v
-MongoDB
+database.js           Shared MongoDB connection and retry cooldown
 ```
 
 `app.js` exposes an application factory, so tests can configure Express without
 opening a network listener or connecting to a production database. `server.js`
-validates configuration, initializes both persistence services, exports the
-configured application for serverless hosting, and only opens a local listener
-after initialization outside Vercel. Site reads are public; Passport's JWT
-middleware guards all site writes and favourite routes.
+validates configuration and exports the app for serverless hosting. In local
+development it initializes both persistence services before opening a listener.
+On Vercel it connects on the first request that needs data. Site reads are
+public. Passport's JWT middleware guards all site writes and favourite routes.
 Each application factory call creates an independent Passport instance. Both
-services reuse their initialization promises and allow a later connection attempt
-after initialization fails.
+services share one MongoDB connection pool per process and bind their models
+to separate collections. Concurrent requests share the initial connection
+attempt. After a failure, the next request arriving at least 15 seconds later
+can retry. There is no background retry loop.
 
 ## Setup
 
@@ -110,8 +112,8 @@ after initialization fails.
    `PORT`). A successful root request returns a small JSON health message.
 
 Local startup waits for both database services before opening the HTTP listener.
-If MongoDB cannot be reached, the process reports a generic initialization
-failure without printing connection credentials.
+If MongoDB cannot be reached, the server logs a fixed failure category without
+printing connection credentials or driver messages.
 
 ## Environment variables
 
@@ -216,6 +218,8 @@ dated events, location details, and province or territory metadata. Consult
 - Invalid input or malformed JSON returns `400`; invalid credentials or missing,
   invalid, or expired bearer tokens return `401`. Missing resources return `404`,
   duplicate usernames return `409`, and unexpected failures return a generic `500`.
+- If the database cannot initialize, requests that need it return `503`
+  with a generic message. The root route only checks that the API is running.
 - Registration and site creation return `201`; site deletion returns `204`.
 
 ## Security
@@ -230,7 +234,7 @@ security policy, referrer, cross-origin isolation, and strict transport security
 headers. Use HTTPS at the hosting layer. Set `CORS_ORIGIN` to your frontend's
 exact origin in production; the default `*` is permissive. CORS controls browser
 access and is not an authorization mechanism. Unexpected errors are masked in
-HTTP responses, and startup connection failures use a generic log message.
+HTTP responses. Connection logs use only predefined categories and omit exception text.
 
 ## Deployment
 
@@ -243,8 +247,15 @@ To deploy on Vercel:
 2. Configure `MONGO_URL` and `JWT_SECRET` in the project's environment-variable
    settings. Do not place production values in `vercel.json` or commit them.
    Select Node.js 24 and configure `CORS_ORIGIN` for the deployed frontend.
-3. Deploy and verify `/`, user registration/login, a public site query, and an
-   authenticated route against the intended MongoDB database.
+3. Deploy and verify `/`, `/api/sites?page=1&perPage=10`, user registration/login,
+   and an authenticated route against the intended MongoDB database.
+
+If site queries return `503`, check server logs. For `lookup`, check database
+availability and DNS. For `access` or `configuration`, review the service
+credentials or URI format in the hosting settings. For `network` or
+`unreachable`, check the provider's service health and network rules. An
+`unknown` category means the driver did not identify a recognized cause.
+Do not include credentials or connection strings in support requests.
 
 The same exported Express application can be adapted to another Node.js host;
 on a conventional server, run `node server.js` and supply the environment
@@ -268,6 +279,8 @@ The smoke suite exercises health, registration/login, site CRUD, and favourites
 through Supertest HTTP requests with mocked persistence. Regression tests also
 cover absent/array bodies, independent app authentication, invalid and expired
 tokens, CORS preflight, nested site validation, and safe error responses.
+Connection tests mock the driver and check model isolation, concurrent
+initialization, failure logging, backoff, and recovery.
 Coverage measures `app.js`, `config.js`, and `middleware/**/*.js`; it does not
 measure the database services or runtime startup. These tests do not establish
 live MongoDB or deployed Vercel behavior.

@@ -1,30 +1,12 @@
-const mongoose = require("mongoose");
+const { connectDatabase } = require("./database");
 const siteSchema = require("./modules/siteSchema");
 
-let Site = null;
-let initPromise = null;
+let Site;
 
 async function ensureInitialized() {
   if (Site) return;
-
-  if (!initPromise) {
-    const mongoDBConnectionString = process.env.MONGO_URL;
-
-    if (!mongoDBConnectionString) {
-      throw new Error("MONGO_URL is required to initialize the site service");
-    }
-
-    initPromise = mongoose.createConnection(mongoDBConnectionString).asPromise()
-      .then((db) => {
-        Site = db.model("sites", siteSchema);
-      })
-      .catch((error) => {
-        initPromise = null;
-        throw error;
-      });
-  }
-
-  await initPromise;
+  const db = await connectDatabase();
+  Site ??= db.model("sites", siteSchema);
 }
 
 module.exports.initialize = function () {
