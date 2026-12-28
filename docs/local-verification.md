@@ -2,16 +2,16 @@
 
 ## December 28, 2026
 
-Verified [revision 109cc77](https://github.com/Ken-2004/sites-api/commit/109cc77e43d3bce2e64d0e87078c12cd908225e6)
+Verified [revision 9213aba](https://github.com/Ken-2004/sites-api/commit/9213aba3c01f95091bf83e7241f8e3a3697a25a2)
 with Node.js **24.24.0** and npm **11.21.3**.
-[GitHub Actions](https://github.com/Ken-2004/sites-api/actions/runs/52287221785)
+[GitHub Actions](https://github.com/Ken-2004/sites-api/actions/runs/52290395186)
 also passed on Node.js 24.
 
 | Local check | Result |
 | --- | --- |
 | `npm ci --ignore-scripts --no-audit --no-fund` | Passed using the committed lockfile |
-| `npm test` | 5 suites, 63 tests passed |
-| `npm run test:coverage` | 5 suites, 63 tests passed |
+| `npm test` | 6 suites, 72 tests passed |
+| `npm run test:coverage` | 6 suites, 72 tests passed |
 | `npm run test:smoke` | 1 suite, 4 tests passed |
 | `npm audit --omit=dev` | 0 reported vulnerabilities in production dependencies at the time of the run |
 | JavaScript syntax checks and `git diff --cached --check` | Passed |
@@ -28,14 +28,35 @@ also passed on Node.js 24.
 Coverage includes only `app.js`, `config.js`, and `middleware/**/*.js`.
 The HTTP tests use mocked persistence. Separate tests use a mocked driver to
 check shared initialization, model isolation, failure reporting, retry timing,
-and recovery. A local check with the real driver and an unavailable database
-confirmed that two concurrent requests returned `503` with one generic log entry.
+and recovery. The list tests exercise MongoDB aggregation with in-memory
+fixtures. They cover duplicate records, distinct sites sharing a name,
+numeric conversions, filtering, ordering, page boundaries and direct links.
 
-The root route checks process liveness. A successful response there does not
-verify database access. During the deployment check, the root returned `200`,
-invalid pagination returned `400`, and an unauthenticated request for favourites
-returned `401`. Site list and detail requests returned `503`. Successful
-database reads and authenticated writes were outside the verified results.
+A separate read-only MongoDB 7.0.24 check used `$documents` to run the same
+aggregation against public records without inserting them. It reproduced
+the expected 115 distinct results from 345 source records, including the same
+representative IDs and numeric types.
+
+### Live read checks
+
+The deployed list returned 100 sites on the first page and 15 on the second
+at a page size of 100. All 115 matched the public content and representative
+IDs expected from the earlier results. The first two 10-record pages also
+matched this order with no overlap. Name, year, location and combined filters
+returned the expected records. All three original IDs for a sampled site still
+returned its full public details, and the frontend About preview loaded.
+
+The root returned `200` and only establishes process liveness. Invalid
+pagination returned `400`. A request for favourites without credentials
+returned `401`. The live check used read-only requests. Authenticated writes
+were exercised only in tests with mocked persistence.
+
+### Earlier check on December 28
+
+[Revision 109cc77](https://github.com/Ken-2004/sites-api/actions/runs/52287221785)
+passed 63 tests in five suites. During an earlier database outage the root
+remained available while site list and detail requests returned `503`.
+The successful read checks above followed service recovery and the pagination fix.
 
 ## September 7, 2026 (historical record)
 
