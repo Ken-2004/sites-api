@@ -174,11 +174,17 @@ database and implementation errors are not included in client responses.
 
 | Method | Path | Authentication | Description |
 | --- | --- | --- | --- |
-| `GET` | `/api/sites` | Public | Return a paginated site list. |
+| `GET` | `/api/sites` | Public | Return a paginated list of distinct public site records. |
 | `GET` | `/api/sites/:id` | Public | Return one site by its MongoDB document ID. |
 | `POST` | `/api/sites` | Bearer JWT | Create a site from the JSON request body. |
 | `PUT` | `/api/sites/:id` | Bearer JWT | Update the supplied fields on a site. |
 | `DELETE` | `/api/sites/:id` | Bearer JWT | Delete a site and return an empty `204` response. |
+
+The list query filters records, groups identical public content, and selects
+the smallest original ID for each group. Sites with the same name stay separate
+when any public detail differs. Sorting by name and then ID before pagination
+keeps the order stable for an unchanged dataset. The group operation does not
+modify storage. Detail links and favourites continue to use any original ID.
 
 `GET /api/sites` requires numeric `page` and `perPage` query parameters. It
 also accepts the optional filters below; text searches for `name`,
@@ -280,7 +286,9 @@ through Supertest HTTP requests with mocked persistence. Regression tests also
 cover absent/array bodies, independent app authentication, invalid and expired
 tokens, CORS preflight, nested site validation, and safe error responses.
 Connection tests mock the driver and check model isolation, concurrent
-initialization, failure logging, backoff, and recovery.
+initialization, failure logging, backoff, and recovery. List tests use the
+development dependency Mingo to run the aggregation against in-memory fixtures
+and check field selection, filters, distinct results, and page boundaries.
 Coverage measures `app.js`, `config.js`, and `middleware/**/*.js`; it does not
 measure the database services or runtime startup. These tests do not establish
 live MongoDB or deployed Vercel behavior.
